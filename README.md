@@ -1,0 +1,37 @@
+# Proxmox- Setting up Homelab
+
+I built a lab on a six-core desktop with 16 GB of RAM and one physical network connection. My first goal was to get a Windows 11 endpoint talking to an OPNsense firewall while keeping the lab's WAN disconnected. I used a separate virtual bridge for each network so I could add monitoring and sandbox machines later.
+
+**Result:** Windows obtained a DHCP lease, received four replies from the LAN gateway and reached the OPNsense HTTPS service. I saved the working VM as `clean_Install` before adding monitoring software.
+
+## Build log
+
+| Phase | What I built | How I checked it |
+| --- | --- | --- |
+| [1 · Proxmox networking and storage](01-proxmox.md) | Three internal bridges and a second LVM-thin pool | Checked bridge status and reconciled pool capacity with LVM output |
+| [2 · OPNsense firewall](02-opnsense.md) | A four-interface firewall with a disconnected WAN | Matched adapter addresses and corrected reversed LAN and WAN roles |
+| [3 · Windows 11 endpoint](03-windows.md) | A Windows 11 Pro VM with VirtIO drivers and a baseline snapshot | Verified disk detection, DHCP, ICMP, HTTPS and the guest agent |
+
+## Network layout
+
+```mermaid
+flowchart TD
+    H[Home network] --- B[vmbr0]
+    B --- P[Proxmox management]
+    B -.- W[WAN link disconnected]
+    W --- F[OPNsense VM 100]
+    F --- L[vmbr1 · LAN]
+    F --- M[vmbr2 · Monitoring]
+    F --- S[vmbr3 · Sandbox]
+    L --- C[Windows 11 VM 101]
+```
+
+The dotted line marks the disconnected uplink. Only the Windows client and firewall were deployed in these phases. The monitoring and sandbox bridges are ready for future guests.
+
+## What remains to test
+
+- Verify access rules between segments and protect the home network and Proxmox management interface before enabling WAN access.
+- Test a restore from an independent backup and verify snapshot rollback separately.
+- Collect a Windows event on a monitoring VM and trace it from the endpoint to the console.
+
+I selected screenshots that show the test results without exposing session cookies, full MAC addresses or disk serial numbers.
