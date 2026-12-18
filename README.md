@@ -4,6 +4,8 @@ I built a lab on a six-core desktop with 16 GB of RAM and one physical network c
 
 **Result:** Windows obtained a DHCP lease, received four replies from the LAN gateway and reached the OPNsense HTTPS service. I saved the working VM as `clean_Install` before adding monitoring software.
 
+[Download the complete Word guide · Phases 1–3, 43 figures](docs/Proxmox_Homelab_Phase_1_Complete.docx?raw=true)
+
 ## Build log
 
 | Phase | What I built | How I checked it |
