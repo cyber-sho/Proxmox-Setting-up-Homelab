@@ -58,3 +58,5 @@ In **Snapshots → Take Snapshot**, I recorded the clean installation and exclud
 ![Baseline snapshot description](images/snapshot-settings.png)
 
 The snapshot tree confirms creation. Recovery testing and an independent backup remain outstanding.
+
+[Next · OPNsense DHCP and local DNS](04-opnsense-dns.md)

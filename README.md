@@ -2,9 +2,11 @@
 
 I built a lab on a six-core desktop with 16 GB of RAM and one physical network connection. My first goal was to get a Windows 11 endpoint talking to an OPNsense firewall while keeping the lab's WAN disconnected. I used a separate virtual bridge for each network so I could add monitoring and sandbox machines later.
 
-**Result:** Windows obtained a DHCP lease, received four replies from the LAN gateway and reached the OPNsense HTTPS service. I saved the working VM as `clean_Install` before adding monitoring software.
+**Latest result · Phase 4, step 4.5.15**
 
-[Download the complete Word guide · Phases 1–3, 43 figures](docs/Proxmox_Homelab_Phase_1_Complete.docx?raw=true)
+I reserved `10.0.10.10` for Windows 11 and fixed forward and reverse DNS by routing two local zones from Unbound to Dnsmasq. Windows confirmed both lookups and received four replies from the firewall by name.
+
+[Word guide · Phases 1–4, 55 figures](docs/Proxmox_Homelab_Phase_1_Complete.docx?raw=true) · [PDF guide](docs/Proxmox_Homelab_Phase_1_Complete.pdf)
 
 ## Build log
 
@@ -13,6 +15,7 @@ I built a lab on a six-core desktop with 16 GB of RAM and one physical network c
 | [1 · Proxmox networking and storage](01-proxmox.md) | Three internal bridges and a second LVM-thin pool | Checked bridge status and reconciled pool capacity with LVM output |
 | [2 · OPNsense firewall](02-opnsense.md) | A four-interface firewall with a disconnected WAN | Matched adapter addresses and corrected reversed LAN and WAN roles |
 | [3 · Windows 11 endpoint](03-windows.md) | A Windows 11 Pro VM with VirtIO drivers and a baseline snapshot | Verified disk detection, DHCP, ICMP, HTTPS and the guest agent |
+| [4 · OPNsense DHCP and DNS](04-opnsense-dns.md) | A DHCP reservation and two DNS forwarding rules | Compared both resolvers and verified forward and reverse lookups from Windows |
 
 ## Network layout
 
@@ -32,7 +35,7 @@ The dotted line marks the disconnected uplink. Only the Windows client and firew
 
 ## What remains to test
 
-- Verify access rules between segments and protect the home network and Proxmox management interface before enabling WAN access.
+- Define firewall aliases, configure and verify access rules between segments and protect the home network and Proxmox management interface before enabling WAN access.
 - Test a restore from an independent backup and verify snapshot rollback separately.
 - Collect a Windows event on a monitoring VM and trace it from the endpoint to the console.
 
