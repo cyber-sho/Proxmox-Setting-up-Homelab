@@ -75,4 +75,6 @@ The firewall replied to all four pings by hostname with 0% packet loss and a max
 
 ![Four successful replies from the firewall](images/firewall-ping.png)
 
-I did not retest direct Windows queries to port 53053. The normal client path through port 53 works. My next step is to define firewall aliases, configure access rules and test network isolation before connecting WAN.
+I did not retest direct Windows queries to port 53053. The normal client path through port 53 works.
+
+[Continue to the LAN firewall rules and validation](04-firewall-rules.md)

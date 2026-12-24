@@ -2,11 +2,11 @@
 
 I built a lab on a six-core desktop with 16 GB of RAM and one physical network connection. My first goal was to get a Windows 11 endpoint talking to an OPNsense firewall while keeping the lab's WAN disconnected. I used a separate virtual bridge for each network so I could add monitoring and sandbox machines later.
 
-**Latest result · Phase 4, step 4.5.15**
+**Latest result · Phase 4, step 4.7.19**
 
-I reserved `10.0.10.10` for Windows 11 and fixed forward and reverse DNS by routing two local zones from Unbound to Dnsmasq. Windows confirmed both lookups and received four replies from the firewall by name.
+I traced a successful HTTPS connection to the automatic anti-lockout rule. After confirming console access, I changed the policy and repeated the test. Live View showed the custom rule handling the new connection.
 
-[Word guide · Phases 1–4, 55 figures](docs/Proxmox_Homelab_Phase_1_Complete.docx?raw=true) · [PDF guide](docs/Proxmox_Homelab_Phase_1_Complete.pdf)
+[Read the latest firewall tests](04-firewall-rules.md) · [Word guide through 4.5.15](docs/Proxmox_Homelab_Phase_1_Complete.docx?raw=true) · [PDF through 4.5.15](docs/Proxmox_Homelab_Phase_1_Complete.pdf)
 
 ## Build log
 
@@ -16,6 +16,7 @@ I reserved `10.0.10.10` for Windows 11 and fixed forward and reverse DNS by rout
 | [2 · OPNsense firewall](02-opnsense.md) | A four-interface firewall with a disconnected WAN | Matched adapter addresses and corrected reversed LAN and WAN roles |
 | [3 · Windows 11 endpoint](03-windows.md) | A Windows 11 Pro VM with VirtIO drivers and a baseline snapshot | Verified disk detection, DHCP, ICMP, HTTPS and the guest agent |
 | [4 · OPNsense DHCP and DNS](04-opnsense-dns.md) | A DHCP reservation and two DNS forwarding rules | Compared both resolvers and verified forward and reverse lookups from Windows |
+| [4 continued · LAN firewall rules](04-firewall-rules.md) | Host and network aliases, DNS, HTTPS and ICMP rules | Compared Windows tests with pass and block labels in Live View |
 
 ## Network layout
 
@@ -35,7 +36,7 @@ The dotted line marks the disconnected uplink. Only the Windows client and firew
 
 ## What remains to test
 
-- Define firewall aliases, configure and verify access rules between segments and protect the home network and Proxmox management interface before enabling WAN access.
+- Check HTTPS from a second LAN client. Test routed IPv4 restrictions and IPv6 policy before enabling WAN access.
 - Test a restore from an independent backup and verify snapshot rollback separately.
 - Collect a Windows event on a monitoring VM and trace it from the endpoint to the console.
 
