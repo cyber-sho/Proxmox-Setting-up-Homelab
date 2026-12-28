@@ -2,11 +2,11 @@
 
 [Project overview](README.md) · [Earlier steps · DHCP and local DNS](04-opnsense-dns.md)
 
-**23 December 2026 · Updated through step 4.7.30**
+**27 December 2026 · Updated through step 4.8.23**
 
-I disabled the broad LAN passes one at a time. Windows kept its DHCP reservation, DNS resolution and TCP access to the management port. Two sets of pings timed out for different reasons. The **Label** column in Live View showed which rule handled each one.
+After reconnecting WAN, I verified web access from Windows 11. Direct UDP queries to two external resolvers timed out while OPNsense answered the same query. Live View showed exactly which rule handled each request.
 
-[Final LAN rule order](#lan-rule-order) · [Default-deny test](#default-deny-test) · [Backup inventory](#backup-inventory)
+[Current LAN rule order](#lan-rules-in-order-after-the-change) · [WAN setup](#connecting-the-wan-with-limited-web-access) · [DNS and web tests](#tracing-dns-and-web-access-from-windows) · [Default-deny test](#default-deny-test) · [Backup inventory](#backup-inventory)
 
 ## Firewall aliases and the existing LAN policy
 
@@ -104,7 +104,7 @@ ping -4 10.0.30.1
 
 In **Firewall → Log Files → Live View**, I filtered by source `10.0.10.10` and protocol name `ICMP`. Both blocked destinations appeared under the private network rule. All three addresses belong to OPNsense. Testing traffic between guests on different bridges remains a separate task.
 
-## LAN rule order
+## LAN rule order before WAN access
 
 ### 4.7.24–4.7.27 · Remove broad permissions in stages
 
@@ -154,22 +154,120 @@ Test-NetConnection 192.0.2.1 -Port 443
 
 All four pings timed out and PowerShell returned `TcpTestSucceeded: False`. With WAN disconnected, the Windows output alone could not establish the cause. Live View recorded inbound LAN **block** entries for both ICMP and TCP under **Default deny / state violation rule**. The earlier private-address tests had matched the named RFC 1918 block instead.
 
+### 4.7.30 · Save the post-hardening configuration
+
+I saved the 97 KB post-hardening export while WAN was disconnected.
+
+## Connecting the WAN with limited web access
+
+### 4.8.1–4.8.12 · Review the WAN and translation rules
+
+The upstream router uses private IPv4 addresses. On WAN I cleared Block private networks, kept Block bogon networks enabled and retained DHCP for IPv4. I set the IPv6 configuration type to None. I found no custom WAN or floating passes, destination NAT entries or one-to-one mappings. Automatic source NAT translated outbound IPv4 traffic to the WAN address.
+
+### 4.8.13–4.8.16 · Correct the destination before applying
+
+I created WEB_PORTS with ports 80 and 443. The first draft selected RFC1918_NETWORKS as the destination. That would match the same private ranges already blocked above it. I checked Invert Destination and verified the exclamation mark in the saved rule.
+
+I added a logged Quick pass for inbound LAN IPv4 TCP from WIN11_CLIENT, any source port, to ! RFC1918_NETWORKS on WEB_PORTS. This permits TCP on those ports outside the alias. It does not identify the application using them.
+
+### LAN rules in order after the change
+
+| Order | Action | Source | Destination | Traffic |
+| --- | --- | --- | --- | --- |
+| 1 | Pass | LAN network | LAN address | IPv4 TCP/UDP 53 |
+| 2 | Pass | WIN11_CLIENT | LAN address | IPv4 TCP 443 |
+| 3 | Block | LAN network | This Firewall | IPv4 TCP 443 |
+| 4 | Pass | LAN network | LAN address | IPv4 ICMP Echo Request |
+| 5 | Block | LAN network | RFC1918_NETWORKS | All IPv4 |
+| 6 | Pass | WIN11_CLIENT | `! RFC1918_NETWORKS` | IPv4 TCP WEB_PORTS (80, 443) |
+| 7 | Pass (disabled) | LAN network | Any | All IPv4 |
+| 8 | Pass (disabled) | LAN network | Any | All IPv6 |
+
+### 4.8.17–4.8.18C · Explain two active gateways
+
+After saving the pre-internet export, I reconnected VM 100’s net0 on vmbr0. System → Routes → Status showed one default per address family on vtnet0. WAN_DHCP served IPv4 and WAN_GW served IPv6. I left both gateway entries unchanged.
+
+Under Interfaces → Settings I selected Turn off IPv6. I confirmed the generated IPv6 block under Floating rules. I still need to test IPv6 traffic between hosts.
+
+## Tracing DNS and web access from Windows
+
+### 4.8.19 · Verify the resolver and client address
+
+```powershell
+ipconfig /all
+nslookup google.com
+nslookup google.com 10.0.10.1
+```
+
+Windows retained 10.0.10.10/24 with 10.0.10.1 as gateway, DHCP server and DNS server. Both queries returned the same A and AAAA records. Receiving an AAAA record over IPv4 tells me nothing about IPv6 reachability.
+
+In Firewall → Log Files → Live View I combined LAN, source 10.0.10.10 and destination port 53. UDP requests to 10.0.10.1 matched ALLOW - LAN to OPNsense DNS.
+
+### 4.8.20 · Match the connection tests to the web rule
+
+```powershell
+Test-NetConnection google.com -Port 80
+Test-NetConnection google.com -Port 443
+```
+
+Both TCP tests succeeded. Google and Microsoft loaded over HTTPS in Edge. I repeated both tests against the IPv4 address returned during this session and filtered Live View by that destination and the Windows source.
+
+Live View showed two TCP passes labelled `ALLOW - WIN11 CLIENT to Internet Web Services`. The port values were truncated in the log capture. PowerShell confirmed each port separately.
+
+### 4.8.21 · Retest HTTPS management after reconnection
+
+```powershell
+Test-NetConnection 10.0.10.1 -Port 443
+Test-NetConnection 10.0.20.1 -Port 443
+Test-NetConnection 10.0.30.1 -Port 443
+```
+
+Only the LAN address accepted the connection. Live View showed ALLOW - WIN11 CLIENT to OPNsense HTTPS for LAN and BLOCK - Unauthorized LAN HTTPS Management for both MONITORING and SANDBOX. The earlier management rule handled these attempts before the general private network block.
+
+## Which rule caused each timeout?
+
+### 4.8.21A · Compare ICMP with HTTPS
+
+I replaced the port filter with protoname is ICMP. Four pings to 10.0.10.1 returned four replies under ALLOW - LAN ICMP to Gateway. All four requests to each of the other two firewall addresses timed out.
+
+| OPNsense address | Ping replies | ICMP rule label |
+| --- | ---: | --- |
+| LAN · `10.0.10.1` | 4/4 | ALLOW - LAN ICMP to Gateway |
+| MONITORING · `10.0.20.1` | 0/4 | BLOCK - LAN to Private Networks |
+| SANDBOX · `10.0.30.1` | 0/4 | BLOCK - LAN to Private Networks |
+
+### 4.8.22 · Compare direct DNS with the local resolver
+
+```powershell
+nslookup google.com 8.8.8.8
+nslookup google.com 1.1.1.1
+nslookup google.com 10.0.10.1
+```
+
+Both external queries timed out. The local resolver returned an answer. Filtering LAN traffic from 10.0.10.10 by destination port 53 showed why.
+
+| Resolver | UDP 53 | Live View label |
+| --- | --- | --- |
+| `8.8.8.8` and `1.1.1.1` | Block | Default deny / state violation rule |
+| `10.0.10.1` | Pass | ALLOW - LAN to OPNsense DNS |
+
 ## Backup inventory
 
-### 4.7.30 · Save the post-hardening configuration
+### 4.8.23 · Save the configuration after testing
 
 | Private export | Date | Size |
 | --- | --- | ---: |
 | `OPNsense_Phase4_PreConfig_Backup.xml` | 22 Dec 2026 | 81 KB |
 | `OPNsense_Phase4_PreHardening_Backup.xml` | 23 Dec 2026 | 90 KB |
 | `OPNsense_Phase4_PostHardening_Backup.xml` | 23 Dec 2026 | 97 KB |
+| `OPNsense_Phase4_PreInternet_Backup.xml` | 27 Dec 2026 | 101 KB |
+| `OPNsense_Phase4_PostInternet_Backup.xml` | 27 Dec 2026 | 101 KB |
 
-I confirmed all three downloads and kept the XML files and passwords outside this repository. The file listing does not verify encryption or a successful restore.
+I kept the five XML exports and passwords private. The inventory confirms the downloads. Encryption and restoration remain unverified.
 
-## Remaining checks before WAN access
+## Remaining checks
 
-- Confirm a fresh authenticated management session and test denial from a second LAN client.
-- Verify IPv6 behaviour and test traffic between guests on different lab networks.
-- Test recovery from backup and review protection for the home network and Proxmox management interface.
-
-WAN remains disconnected.
+- Confirm a fresh administrative login and test management denial from a second LAN client.
+- Test known services on guests behind MONITORING and SANDBOX. The tests above target OPNsense itself. Check the home network and Proxmox management separately.
+- Verify IPv6 enforcement with live traffic. Test TCP DNS and encrypted DNS separately from UDP 53.
+- Verify backup encryption and test restoration in an isolated environment.
